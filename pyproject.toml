@@ -7,6 +7,7 @@ license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "confluent-kafka>=2.5,<3",
+    "dbt-duckdb>=1.8,<2",
     "delta-spark==3.3.2",
     "pyspark==3.5.5",
 ]
@@ -17,6 +18,7 @@ mdlake-produce = "mdlake.producer:main"
 mdlake-peek = "mdlake.peek:main"
 mdlake-bronze = "mdlake.bronze:main"
 mdlake-silver = "mdlake.silver:main"
+mdlake-gold = "mdlake.gold:main"
 
 [dependency-groups]
 dev = [

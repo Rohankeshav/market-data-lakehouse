@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: ohlcv_1m
+    description: One-minute open, high, low, close, and volume per symbol.
+    columns:
+      - name: symbol
+        tests: [not_null]
+      - name: bar_start
+        tests: [not_null]
+      - name: open
+        tests: [not_null]
+      - name: high
+        tests: [not_null]
+      - name: low
+        tests: [not_null]
+      - name: close
+        tests: [not_null]
+      - name: trade_count
+        tests: [not_null]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [symbol, bar_start]

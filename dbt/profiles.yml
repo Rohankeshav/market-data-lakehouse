@@ -1,0 +1,13 @@
+# Local profile. The DuckDB file lives under data/, which is git-ignored.
+# Run from the repository root:
+#   dbt build --project-dir dbt --profiles-dir dbt
+mdlake:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: data/warehouse/mdlake.duckdb
+      extensions:
+        - delta
+      schema: main
+      threads: 2
