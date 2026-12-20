@@ -1,0 +1,52 @@
+# Lint, unit tests, and a Compose smoke test on every push to main and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
+  compose:
+    name: Compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Start Redpanda, create the topic, start Postgres
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Replay the fixture trades and read them back
+        run: |
+          uv run mdlake-produce \
+            --input BTCUSDT=tests/fixtures/BTCUSDT-trades-sample.csv \
+            --input ETHUSDT=tests/fixtures/ETHUSDT-trades-sample.csv
+          uv run mdlake-peek --expect 35
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes

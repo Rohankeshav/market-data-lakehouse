@@ -1,0 +1,89 @@
+# docker compose up -d   ->  Redpanda (Kafka API) on localhost:19092
+#                            Redpanda Console (topic browser) on http://localhost:8080
+#                            Postgres (Airflow metadata, used from M6) on localhost:5432
+#
+# Settings come from your shell or a .env file next to this one (see .env.example).
+# Everything here is for local development only: single broker, no TLS, default passwords.
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      # dev-container: relaxed fsync and resource checks, meant for a laptop, not production.
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      # Two listeners: containers connect to redpanda:9092, your machine to localhost:19092.
+      # Each listener advertises the address its clients can actually reach.
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --rpc-addr=redpanda:33145
+      - --advertise-rpc-addr=redpanda:33145
+    ports:
+      - "19092:19092"
+      - "9644:9644" # admin API (rpk, metrics)
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot job: configure the cluster and create the trades topic, then exit. Safe to re-run;
+  # an existing topic is kept.
+  redpanda-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        # A typo in a topic name should fail, not silently create a new empty topic.
+        rpk cluster config set auto_create_topics_enabled false -X admin.hosts=redpanda:9644
+        topic="${TRADES_TOPIC:-trades.raw}"
+        if rpk topic describe "$$topic" -X brokers=redpanda:9092 > /dev/null 2>&1; then
+          echo "topic $$topic already exists"
+        else
+          # 3 partitions: room for parallel consumers later. retention.ms=-1 keeps every message,
+          # so bronze can always be rebuilt by re-reading the topic from the start.
+          rpk topic create "$$topic" -X brokers=redpanda:9092 \
+            --partitions 3 --replicas 1 --topic-config retention.ms=-1
+        fi
+    restart: "no"
+
+  console:
+    image: docker.redpanda.com/redpandadata/console:v3.15.0
+    # Waiting for the init job (not just the broker) means `docker compose up --wait` only
+    # returns once the topic exists, so a producer started right after cannot race it.
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
+      POSTGRES_DB: ${POSTGRES_DB:-airflow}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  redpanda-data:
+  postgres-data:
