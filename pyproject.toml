@@ -16,6 +16,7 @@ mdlake-download = "mdlake.source:main"
 mdlake-produce = "mdlake.producer:main"
 mdlake-peek = "mdlake.peek:main"
 mdlake-bronze = "mdlake.bronze:main"
+mdlake-silver = "mdlake.silver:main"
 
 [dependency-groups]
 dev = [
