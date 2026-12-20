@@ -4,9 +4,8 @@ Replay public crypto trades into Kafka, then model them as a bronze / silver / g
 with Spark, Delta Lake, dbt and Airflow, all running locally in Docker. The goal is a pipeline
 a data engineer can explain end to end: every file, every design choice, and every measured number.
 
-This repository is built milestone by milestone. **M1 and M2 are done:** trades are replayed
-into `trades.raw`, and Spark Structured Streaming appends those raw messages to a bronze Delta
-table.
+This repository is built milestone by milestone. **M1 to M3 are done:** trades are replayed
+into `trades.raw`, landed raw in bronze, and cleaned into a typed silver table.
 
 ## Status
 
@@ -14,7 +13,7 @@ table.
 |---|---|---|
 | M1 | Repo skeleton, Docker Compose (Redpanda, Postgres), pinned Binance trade dumps, replay producer | Done |
 | M2 | Bronze: Spark Structured Streaming writes raw messages to Delta, append-only | Done |
-| M3 | Silver: parsed, typed, deduplicated, validated trades in Delta | Planned |
+| M3 | Silver: parsed, typed, deduplicated, validated trades in Delta | Done |
 | M4 | Gold: dbt models, e.g. OHLCV bars per symbol per minute | Planned |
 | M5 | Data-quality tests and a count of what they caught | Planned |
 | M6 | Airflow DAGs for the batch steps, with retries | Planned |
@@ -83,6 +82,25 @@ jars already cached.
 The first bronze row is partition 0, offset 0, key `BTCUSDT`, and the raw JSON still has
 `"price":"42283.58000000"`. Bronze does not parse that field.
 
+## M3 results
+
+Same machine and Spark settings as M2. Silver was rebuilt from the bronze table of 1,651,293
+rows. One run.
+
+| Measurement | Value |
+|---|---|
+| Bronze rows read | 1,651,293 |
+| Silver trades written | 1,651,293 |
+| BTCUSDT / ETHUSDT | 1,114,623 / 536,670 |
+| Quarantine rows | 0 |
+| Duplicate `(symbol, trade_id)` pairs in silver | 0 |
+| Silver table size | 46,330,366 bytes |
+| Quarantine table size | 3,130 bytes |
+| Wall clock for `mdlake-silver` | 226.03 s |
+
+The pinned day had no invalid rows and no duplicate trade ids, so quarantine is empty. The
+silver tests cover the reject and duplicate paths with synthetic rows.
+
 ## Quick start
 
 Needs Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
@@ -97,6 +115,7 @@ uv run mdlake-produce                # replay the full day into trades.raw
 uv run mdlake-peek --expect 1651293  # read the topic back and check the count
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64   # Spark 3.5 needs Java 17
 uv run mdlake-bronze                 # append raw messages to the bronze Delta table
+uv run mdlake-silver                 # parse, validate, and deduplicate into silver
 ```
 
 `--wait` returns only after the `redpanda-init` job has created `trades.raw`, so the producer
