@@ -4,8 +4,8 @@ Replay public crypto trades into Kafka, then model them as a bronze / silver / g
 with Spark, Delta Lake, dbt and Airflow, all running locally in Docker. The goal is a pipeline
 a data engineer can explain end to end: every file, every design choice, and every measured number.
 
-This repository is built milestone by milestone. **M1 to M4 are done:** trades are replayed
-into `trades.raw`, landed in bronze, cleaned in silver, and aggregated into one-minute bars.
+This repository is built milestone by milestone. **M1 to M5 are done:** the replayed trades
+reach gold, and a quality report counts the checks and the issues they found.
 
 ## Status
 
@@ -15,7 +15,7 @@ into `trades.raw`, landed in bronze, cleaned in silver, and aggregated into one-
 | M2 | Bronze: Spark Structured Streaming writes raw messages to Delta, append-only | Done |
 | M3 | Silver: parsed, typed, deduplicated, validated trades in Delta | Done |
 | M4 | Gold: dbt models, e.g. OHLCV bars per symbol per minute | Done |
-| M5 | Data-quality tests and a count of what they caught | Planned |
+| M5 | Data-quality tests and a count of what they caught | Done |
 | M6 | Airflow DAGs for the batch steps, with retries | Planned |
 | M7 | Measurements: volume, freshness, partitioning, resource use | Planned |
 | M8 | Streamlit dashboard, results README, walkthrough docs | Planned |
@@ -117,6 +117,13 @@ One `mdlake-gold` run on the same machine, reading the M3 silver table.
 The first BTCUSDT minute matched silver: open 42283.58000000, high 42298.62000000, low
 42261.02000000, close 42298.61000000, volume 35.92724000, 1,327 trades.
 
+## M5 results
+
+One `mdlake-quality` run on the pinned day. 9 checks examined the tables and caught 0 issues.
+Wall clock was 0.77 s. The per-check counts are in [`docs/WALKTHROUGH_M5.md`](docs/WALKTHROUGH_M5.md).
+A unit test with a planted out-of-order trade shows the order and late checks do find an issue
+when one is present.
+
 ## Quick start
 
 Needs Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
@@ -133,6 +140,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64   # Spark 3.5 needs Java 17
 uv run mdlake-bronze                 # append raw messages to the bronze Delta table
 uv run mdlake-silver                 # parse, validate, and deduplicate into silver
 uv run mdlake-gold                   # dbt one-minute OHLCV bars
+uv run mdlake-quality                # data-quality report
 ```
 
 `--wait` returns only after the `redpanda-init` job has created `trades.raw`, so the producer
