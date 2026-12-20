@@ -4,8 +4,8 @@ Replay public crypto trades into Kafka, then model them as a bronze / silver / g
 with Spark, Delta Lake, dbt and Airflow, all running locally in Docker. The goal is a pipeline
 a data engineer can explain end to end: every file, every design choice, and every measured number.
 
-This repository is built milestone by milestone. **M1 to M7 are done:** the pipeline has been
-measured on this machine, including volume, freshness, and a partition scan comparison.
+This repository is built milestone by milestone. **M1 to M8 are done:** the pipeline has been
+measured on this machine, and a Streamlit page reads the gold bars.
 
 ## Status
 
@@ -18,7 +18,7 @@ measured on this machine, including volume, freshness, and a partition scan comp
 | M5 | Data-quality tests and a count of what they caught | Done |
 | M6 | Airflow DAGs for the batch steps, with retries | Done |
 | M7 | Measurements: volume, freshness, partitioning, resource use | Done |
-| M8 | Streamlit dashboard, results README, walkthrough docs | Planned |
+| M8 | Streamlit dashboard, results README, walkthrough docs | Done |
 
 ## Data source (pinned)
 
@@ -148,6 +148,13 @@ the gold aggregation, on a fresh full-day replay.
 The idle container snapshot and the measurement notes are in
 [`docs/WALKTHROUGH_M7.md`](docs/WALKTHROUGH_M7.md).
 
+## M8 results
+
+The dashboard reads the gold warehouse built above. For BTCUSDT it shows 1,440 bars and
+1,114,623 trades, the same counts as gold and silver. The page, the measured resume bullets,
+and the walkthrough are in [`docs/WALKTHROUGH_M8.md`](docs/WALKTHROUGH_M8.md) and
+[`docs/INTERVIEW_PREP.md`](docs/INTERVIEW_PREP.md).
+
 ## Quick start
 
 Needs Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
@@ -165,6 +172,8 @@ uv run mdlake-bronze                 # append raw messages to the bronze Delta t
 uv run mdlake-silver                 # parse, validate, and deduplicate into silver
 uv run mdlake-gold                   # dbt one-minute OHLCV bars
 uv run mdlake-quality                # data-quality report
+uv run mdlake-measure                # record volume, freshness, and scan timings
+uv run mdlake-dashboard              # Streamlit page at http://localhost:8501
 ```
 
 Airflow UI: http://localhost:8081, user and password `airflow`. Unpause `mdlake_batch` and

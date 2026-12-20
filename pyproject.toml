@@ -10,6 +10,7 @@ dependencies = [
     "dbt-duckdb>=1.8,<2",
     "delta-spark==3.3.2",
     "pyspark==3.5.5",
+    "streamlit>=1.32",
 ]
 
 [project.scripts]
@@ -21,6 +22,7 @@ mdlake-silver = "mdlake.silver:main"
 mdlake-gold = "mdlake.gold:main"
 mdlake-quality = "mdlake.quality:main"
 mdlake-measure = "mdlake.measure:main"
+mdlake-dashboard = "mdlake.dashboard:main"
 
 [dependency-groups]
 dev = [
