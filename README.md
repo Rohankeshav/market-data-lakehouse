@@ -4,15 +4,16 @@ Replay public crypto trades into Kafka, then model them as a bronze / silver / g
 with Spark, Delta Lake, dbt and Airflow, all running locally in Docker. The goal is a pipeline
 a data engineer can explain end to end: every file, every design choice, and every measured number.
 
-This repository is built milestone by milestone. **M1 is done:** the local stack, a pinned
-historical data source, and a producer that replays those trades into the `trades.raw` topic.
+This repository is built milestone by milestone. **M1 and M2 are done:** trades are replayed
+into `trades.raw`, and Spark Structured Streaming appends those raw messages to a bronze Delta
+table.
 
 ## Status
 
 | Milestone | What it adds | Status |
 |---|---|---|
 | M1 | Repo skeleton, Docker Compose (Redpanda, Postgres), pinned Binance trade dumps, replay producer | Done |
-| M2 | Bronze: Spark Structured Streaming writes raw messages to Delta, append-only | Next |
+| M2 | Bronze: Spark Structured Streaming writes raw messages to Delta, append-only | Done |
 | M3 | Silver: parsed, typed, deduplicated, validated trades in Delta | Planned |
 | M4 | Gold: dbt models, e.g. OHLCV bars per symbol per minute | Planned |
 | M5 | Data-quality tests and a count of what they caught | Planned |
@@ -65,6 +66,23 @@ A second replay of the same files, after emptying the topic, again produced and 
 1,651,293 messages with 0 failures. That second run's producer reported 15.1 s and
 109,097 msg/s. The table above is the first timed run, including the `/usr/bin/time` figures.
 
+## M2 results
+
+Same machine as M1: 4 vCPU Intel Xeon, 16,387,308 kB RAM. Java 17, Spark 3.5.5, Delta 3.3.2,
+`local[2]`, driver memory 2g. The topic already held the 1,651,293 replayed messages. One run,
+jars already cached.
+
+| Measurement | Value |
+|---|---|
+| Bronze rows after the run | 1,651,293 |
+| Rows after a second run with the same checkpoint | 1,651,293 |
+| Bronze table size on disk | 68,942,096 bytes |
+| Wall clock for the bronze job | 16.83 s |
+| Peak RSS of the Spark and Python processes, sampled every 0.5 s | 1,138,480 KB |
+
+The first bronze row is partition 0, offset 0, key `BTCUSDT`, and the raw JSON still has
+`"price":"42283.58000000"`. Bronze does not parse that field.
+
 ## Quick start
 
 Needs Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
@@ -77,6 +95,8 @@ docker compose up -d --wait          # Redpanda, topic init, Console, Postgres
 uv run mdlake-download               # pinned zips -> data/raw/
 uv run mdlake-produce                # replay the full day into trades.raw
 uv run mdlake-peek --expect 1651293  # read the topic back and check the count
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64   # Spark 3.5 needs Java 17
+uv run mdlake-bronze                 # append raw messages to the bronze Delta table
 ```
 
 `--wait` returns only after the `redpanda-init` job has created `trades.raw`, so the producer

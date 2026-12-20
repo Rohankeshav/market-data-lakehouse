@@ -15,3 +15,7 @@ def bootstrap_servers() -> str:
 
 def trades_topic() -> str:
     return os.environ.get("TRADES_TOPIC", DEFAULT_TOPIC)
+
+
+def lake_root() -> str:
+    return os.environ.get("LAKE_ROOT", "data/lake")
