@@ -1,6 +1,13 @@
 # Downloaded market data, Delta tables and other large local data (never committed)
 data/
 
+# dbt packages are restored by `dbt deps`. Logs and the local user id are machine-specific.
+dbt/dbt_packages/
+dbt/package-lock.yml
+dbt/logs/
+dbt/.user.yml
+logs/
+
 # Virtual environments
 .venv/
 venv/

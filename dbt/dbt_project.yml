@@ -1,0 +1,13 @@
+name: mdlake
+version: "0.1.0"
+config-version: 2
+profile: mdlake
+model-paths: ["models"]
+clean-targets: ["../data/dbt/target"]
+
+models:
+  mdlake:
+    staging:
+      +materialized: view
+    gold:
+      +materialized: table

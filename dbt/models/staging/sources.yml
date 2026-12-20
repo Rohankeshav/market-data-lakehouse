@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: silver
+    description: Typed trades written by mdlake-silver.
+    tables:
+      - name: trades
+        description: One row per symbol and trade id.
+        meta:
+          external_location: "delta_scan('{{ env_var('SILVER_PATH', 'data/lake/silver/trades') }}')"
+        columns:
+          - name: symbol
+          - name: trade_id
+          - name: price
+          - name: qty
+          - name: event_time
