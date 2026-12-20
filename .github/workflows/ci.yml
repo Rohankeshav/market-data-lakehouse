@@ -36,6 +36,18 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
+      # Docker Hub occasionally returns 502 while a layer is downloading. Retry the pull
+      # so a registry blip does not fail the smoke test.
+      - name: Pull images
+        run: |
+          for attempt in 1 2 3 4; do
+            if docker compose pull; then
+              exit 0
+            fi
+            echo "docker compose pull failed (attempt ${attempt})"
+            sleep $((attempt * 5))
+          done
+          exit 1
       - name: Start Redpanda, create the topic, start Postgres
         run: docker compose up -d --wait --wait-timeout 180
       - name: Replay the fixture trades and read them back
