@@ -20,6 +20,7 @@ mdlake-bronze = "mdlake.bronze:main"
 mdlake-silver = "mdlake.silver:main"
 mdlake-gold = "mdlake.gold:main"
 mdlake-quality = "mdlake.quality:main"
+mdlake-measure = "mdlake.measure:main"
 
 [dependency-groups]
 dev = [

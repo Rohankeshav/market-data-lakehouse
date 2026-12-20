@@ -4,8 +4,8 @@ Replay public crypto trades into Kafka, then model them as a bronze / silver / g
 with Spark, Delta Lake, dbt and Airflow, all running locally in Docker. The goal is a pipeline
 a data engineer can explain end to end: every file, every design choice, and every measured number.
 
-This repository is built milestone by milestone. **M1 to M6 are done:** Airflow runs bronze,
-silver, gold, and the quality report as one DAG with retries.
+This repository is built milestone by milestone. **M1 to M7 are done:** the pipeline has been
+measured on this machine, including volume, freshness, and a partition scan comparison.
 
 ## Status
 
@@ -17,7 +17,7 @@ silver, gold, and the quality report as one DAG with retries.
 | M4 | Gold: dbt models, e.g. OHLCV bars per symbol per minute | Done |
 | M5 | Data-quality tests and a count of what they caught | Done |
 | M6 | Airflow DAGs for the batch steps, with retries | Done |
-| M7 | Measurements: volume, freshness, partitioning, resource use | Planned |
+| M7 | Measurements: volume, freshness, partitioning, resource use | Done |
 | M8 | Streamlit dashboard, results README, walkthrough docs | Planned |
 
 ## Data source (pinned)
@@ -129,6 +129,24 @@ when one is present.
 One manual run of `mdlake_batch` in the Compose Airflow container. Bronze took 15.0 s, silver
 229.4 s, gold 9.1 s, and quality 1.2 s. All four tasks succeeded. Silver still held 1,651,293
 rows afterwards.
+
+## M7 results
+
+Same machine as the earlier milestones. Freshness is seconds from `replayed_at` to the end of
+the gold aggregation, on a fresh full-day replay.
+
+| Measurement | Value |
+|---|---|
+| Raw zip bytes | 21,854,627 |
+| Bronze / silver rows | 1,651,293 / 1,651,293 |
+| Bronze bytes | 68,942,096 |
+| Silver bytes on disk | 92,659,716 |
+| Gold bars | 2,880 |
+| Freshness p50 / p95 | 247.429 s / 254.209 s |
+| Silver scan before / after partitioning by symbol | 0.022499338000216085 s / 0.009992063000026974 s |
+
+The idle container snapshot and the measurement notes are in
+[`docs/WALKTHROUGH_M7.md`](docs/WALKTHROUGH_M7.md).
 
 ## Quick start
 
