@@ -1,0 +1,26 @@
+# Downloaded market data, Delta tables and other large local data (never committed)
+data/
+
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local secrets and editor/OS noise
+.env
+.idea/
+.vscode/
+.DS_Store
