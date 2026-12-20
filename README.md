@@ -4,8 +4,8 @@ Replay public crypto trades into Kafka, then model them as a bronze / silver / g
 with Spark, Delta Lake, dbt and Airflow, all running locally in Docker. The goal is a pipeline
 a data engineer can explain end to end: every file, every design choice, and every measured number.
 
-This repository is built milestone by milestone. **M1 to M5 are done:** the replayed trades
-reach gold, and a quality report counts the checks and the issues they found.
+This repository is built milestone by milestone. **M1 to M6 are done:** Airflow runs bronze,
+silver, gold, and the quality report as one DAG with retries.
 
 ## Status
 
@@ -16,7 +16,7 @@ reach gold, and a quality report counts the checks and the issues they found.
 | M3 | Silver: parsed, typed, deduplicated, validated trades in Delta | Done |
 | M4 | Gold: dbt models, e.g. OHLCV bars per symbol per minute | Done |
 | M5 | Data-quality tests and a count of what they caught | Done |
-| M6 | Airflow DAGs for the batch steps, with retries | Planned |
+| M6 | Airflow DAGs for the batch steps, with retries | Done |
 | M7 | Measurements: volume, freshness, partitioning, resource use | Planned |
 | M8 | Streamlit dashboard, results README, walkthrough docs | Planned |
 
@@ -124,6 +124,12 @@ Wall clock was 0.77 s. The per-check counts are in [`docs/WALKTHROUGH_M5.md`](do
 A unit test with a planted out-of-order trade shows the order and late checks do find an issue
 when one is present.
 
+## M6 results
+
+One manual run of `mdlake_batch` in the Compose Airflow container. Bronze took 15.0 s, silver
+229.4 s, gold 9.1 s, and quality 1.2 s. All four tasks succeeded. Silver still held 1,651,293
+rows afterwards.
+
 ## Quick start
 
 Needs Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
@@ -132,7 +138,7 @@ Needs Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/Rohankeshav/market-data-lakehouse
 cd market-data-lakehouse
 uv sync
-docker compose up -d --wait          # Redpanda, topic init, Console, Postgres
+docker compose up -d --wait          # Redpanda, topic init, Console, Postgres, Airflow
 uv run mdlake-download               # pinned zips -> data/raw/
 uv run mdlake-produce                # replay the full day into trades.raw
 uv run mdlake-peek --expect 1651293  # read the topic back and check the count
@@ -142,6 +148,10 @@ uv run mdlake-silver                 # parse, validate, and deduplicate into sil
 uv run mdlake-gold                   # dbt one-minute OHLCV bars
 uv run mdlake-quality                # data-quality report
 ```
+
+Airflow UI: http://localhost:8081, user and password `airflow`. Unpause `mdlake_batch` and
+trigger it after the topic has messages. The host commands above do the same steps without
+Airflow.
 
 `--wait` returns only after the `redpanda-init` job has created `trades.raw`, so the producer
 can start immediately. Redpanda Console is at http://localhost:8080. Postgres is on

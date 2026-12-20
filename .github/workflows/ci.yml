@@ -52,8 +52,14 @@ jobs:
             sleep $((attempt * 5))
           done
           exit 1
-      - name: Start Redpanda, create the topic, start Postgres
-        run: docker compose up -d --wait --wait-timeout 180
+      - name: Build the Airflow image
+        run: docker compose build airflow
+      - name: Start Redpanda, create the topic, start Postgres and Airflow
+        run: docker compose up -d --wait --wait-timeout 600
+      - name: Airflow loaded the batch DAG
+        run: |
+          curl --fail --silent http://localhost:8081/health
+          docker compose exec -T airflow airflow dags list | grep mdlake_batch
       - name: Replay the fixture trades and read them back
         run: |
           uv run mdlake-produce \

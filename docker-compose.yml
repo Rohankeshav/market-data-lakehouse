@@ -1,6 +1,7 @@
 # docker compose up -d   ->  Redpanda (Kafka API) on localhost:19092
 #                            Redpanda Console (topic browser) on http://localhost:8080
-#                            Postgres (Airflow metadata, used from M6) on localhost:5432
+#                            Airflow UI on http://localhost:8081 (airflow / airflow)
+#                            Postgres (Airflow metadata) on localhost:5432
 #
 # Settings come from your shell or a .env file next to this one (see .env.example).
 # Everything here is for local development only: single broker, no TLS, default passwords.
@@ -67,6 +68,43 @@ services:
       KAFKA_BROKERS: redpanda:9092
     ports:
       - "8080:8080"
+
+  # Airflow metadata lives in the postgres service below. The UI is http://localhost:8081
+  # because port 8080 is already Redpanda Console. Local login: airflow / airflow.
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    user: "${AIRFLOW_UID:-1000}:0"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/mdlake/airflow/dags
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    volumes:
+      - .:/opt/mdlake
+    ports:
+      - "8081:8080"
+    command: >
+      bash -c "airflow db migrate &&
+               airflow users create --username airflow --password airflow
+                 --firstname Rohan --lastname Keshav --role Admin
+                 --email rohan@localhost || true &&
+               airflow webserver -p 8080 &
+               airflow scheduler"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
 
   postgres:
     image: postgres:16
